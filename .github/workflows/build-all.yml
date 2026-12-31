@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           mkdir -p app/src/main/res/drawable-nodpi && cp app/src/main/ic_launcher-playstore.png app/src/main/res/drawable-nodpi/tv_banner.png
           sed -i 's/signingConfigs.findByName("release")?.let { signingConfig = it }/signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")/' app/build.gradle.kts
-          ./gradlew :app:assembleRelease --stacktrace
+          chmod +x gradlew && ./gradlew :app:assembleRelease --stacktrace
       - name: Collect + verify APK (minSdk/ABI/native libs)
         run: |
           set -euo pipefail
