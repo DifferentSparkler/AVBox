@@ -2,7 +2,7 @@ name: Build AVBox armv7 Android9
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   android-armv7:
     runs-on: ubuntu-latest
@@ -48,3 +48,22 @@ jobs:
           name: avbox-armv7-android9
           path: AVBox_armv7_android9.apk
           if-no-files-found: error
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="armv7-android9-${{ github.run_number }}"
+          SHA="$(sha256sum AVBox_armv7_android9.apk | cut -d' ' -f1)"
+          SIZE="$(du -h AVBox_armv7_android9.apk | cut -f1)"
+          cat > release-notes.md <<EOF
+          AVBox armv7 安卓9版（32位 armeabi-v7a，minSdk 28 / Android 9）
+
+          - 架构：32位 armv7 (armeabi-v7a)
+          - 系统：安卓9及以上 (minSdk 28)
+          - 迅雷功能不可用（已移除 arm64-v8a 原生库）
+          - 未真机验证，请自行测试
+          - APK 大小：$SIZE
+          - SHA256：$SHA
+          EOF
+          gh release create "$TAG" AVBox_armv7_android9.apk --title "AVBox armv7 安卓9版 $TAG" --notes-file release-notes.md
