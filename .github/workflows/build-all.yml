@@ -47,7 +47,7 @@ jobs:
                       if p.suffix=='.toml': t=re.sub(r'(mmkv\s*=\s*)"[^"]+"', r'\g<1>"1.3.14"', t)  # MMKV 2.x dropped 32-bit; 1.3 LTS has armeabi-v7a
                   if t!=o: p.write_text(t); print('patched',p)
           if variant=='armv7': shutil.rmtree('app/src/main/jniLibs/arm64-v8a', ignore_errors=True)
-          pats=[r'QuickJSLoader\.init\(\)', r'KV\.install\([^)]*\)', r'Python\.start\([^)]*\)', r'MMKV\.initialize\([^)]*\)', r'System\.loadLibrary\([^)]*\)']
+          pats=[r'QuickJSLoader\.init\(\)', r'KV\.install\(.*\)', r'Python\.start\(.*\)', r'MMKV\.initialize\([^)]*\)', r'System\.loadLibrary\([^)]*\)']
           for root in ('app/src/main','libs/coui/src'):
               for p in pathlib.Path(root).rglob('*'):
                   if p.suffix not in ('.kt','.java'): continue
