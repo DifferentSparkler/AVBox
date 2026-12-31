@@ -34,7 +34,7 @@ fun CouiPlaySettingsScreen(
     onMusicAutoOpenPageChange: (Boolean) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
-    val pipSupported = LocalContext.current.packageManager.hasSystemFeature(
+    val artContext = LocalContext.current; var artPlayerEnabled by remember { mutableStateOf(com.github.avbox.osc.player.ArtPlayerPrefs.isEnabled(artContext)) }; val pipSupported = artContext.packageManager.hasSystemFeature(
         PackageManager.FEATURE_PICTURE_IN_PICTURE,
     )
     var showPrewarmWarning by remember { mutableStateOf(false) }
@@ -160,7 +160,7 @@ fun CouiPlaySettingsScreen(
             )
         }
 
-        CouiSettingsGroup(title = stringResource(Res.string.settings_group_preload_cache)) {
+        CouiSettingsGroup(title = "ArtPlayer") { CouiSettingsSwitchRow(title = "ArtPlayer 备选核心", subtitle = "仅 m3u8/mp4，其他回退 media3", checked = artPlayerEnabled, onCheckedChange = { artPlayerEnabled = it; com.github.avbox.osc.player.ArtPlayerPrefs.setEnabled(artContext, it) }) }; CouiSettingsGroup(title = stringResource(Res.string.settings_group_preload_cache)) {
             CouiSettingsSwitchRow(
                 title = stringResource(Res.string.preload_next_episode),
                 subtitle = stringResource(Res.string.preload_next_episode_subtitle),
