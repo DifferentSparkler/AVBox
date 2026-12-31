@@ -148,6 +148,10 @@
             android:name=".player.PlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
+        <activity
+            android:name=".osc.player.ArtPlayerActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:screenOrientation="landscape" />
     </application>
-
 </manifest>
