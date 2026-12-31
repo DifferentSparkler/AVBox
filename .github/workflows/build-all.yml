@@ -1,6 +1,11 @@
 name: Build All Release
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to GitHub Releases
+        type: boolean
+        default: true
 permissions:
   contents: write
 jobs:
@@ -32,6 +37,14 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n1)"
           yes 2>/dev/null | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37" "ndk;27.2.12479018" || "$SDKMANAGER" "platforms;android-36" "ndk;27.2.12479018"
+      - name: Fetch ArtPlayer and hls.js (arm64 only)
+        if: matrix.variant == 'arm64'
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/artplayer
+          curl -fsSL -o app/src/main/assets/artplayer/artplayer.js https://cdn.jsdelivr.net/npm/artplayer@5/dist/artplayer.js
+          curl -fsSL -o app/src/main/assets/artplayer/hls.js https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js
+          ls -lh app/src/main/assets/artplayer/
       - name: Patch to armv7 / minSdk 28
         if: matrix.variant == 'armv7-android9'
         run: |
@@ -60,6 +73,7 @@ jobs:
           if-no-files-found: error
   release:
     name: Publish Release
+    if: inputs.publish
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -79,18 +93,18 @@ jobs:
           cat > release-notes.md <<EOF
           AVBox 双版本发布
 
-          ## AVBox_arm64.apk（arm64 正式版）
+          ## AVBox_arm64.apk（arm64 版，含 ArtPlayer 备选核心）
           - 64位 arm64-v8a，原版配置（minSdk 以源码为准）
-          - 含 ArtPlayer 备选播放核心（后续版本注明时适用）
+          - 含 ArtPlayer 备选播放核心（设置中开启，仅 m3u8/mp4，其他回退 media3）
+          - 未真机验证，请自行测试
 
-          ## AVBox_armv7_android9.apk（armv7 安卓9版）
+          ## AVBox_armv7_android9.apk（armv7 安卓9版，不含 ArtPlayer）
           - 32位 armeabi-v7a，minSdk 28 / 安卓9及以上
           - 迅雷功能不可用（已移除 arm64-v8a 原生库）
+          - 不含 ArtPlayer 备选核心
           - 未真机验证，请自行测试
 
           ## SHA256
-          \`\`\`
           $(cat checksums.txt)
-          \`\`\`
           EOF
-          gh release create "$TAG" apks/AVBox_arm64.apk apks/AVBox_armv7_android9.apk --title "AVBox arm64 + armv7 安卓9版 $TAG" --notes-file release-notes.md
+          gh release create "$TAG" apks/AVBox_arm64.apk apks/AVBox_armv7_android9.apk --title "AVBox arm64 (ArtPlayer) + armv7 安卓9版 $TAG" --notes-file release-notes.md
