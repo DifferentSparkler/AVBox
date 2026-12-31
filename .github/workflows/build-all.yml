@@ -91,17 +91,17 @@ jobs:
           sha256sum apks/*.apk | tee checksums.txt
           TAG="avbox-build-${{ github.run_number }}"
           cat > release-notes.md <<EOF
-          AVBox 双版本发布
+          AVBox 双版本发布（TV 大屏适配 + IJK 第三核心 + ArtPlayer 备选核心）
 
           ## AVBox_arm64.apk（arm64 版，含 ArtPlayer 备选核心）
           - 64位 arm64-v8a，原版配置（minSdk 以源码为准）
-          - 含 ArtPlayer 备选播放核心（设置中开启，仅 m3u8/mp4，其他回退 media3）
+          - TV 大屏适配（Leanback 入口/banner/overscan/字号/D-pad 焦点）；IJK 第三核心（设置中开启，优先）；ArtPlayer 备选核心（仅 m3u8/mp4）
           - 未真机验证，请自行测试
 
           ## AVBox_armv7_android9.apk（armv7 安卓9版，不含 ArtPlayer）
           - 32位 armeabi-v7a，minSdk 28 / 安卓9及以上
           - 迅雷功能不可用（已移除 arm64-v8a 原生库）
-          - 不含 ArtPlayer 备选核心
+          - TV 大屏适配；含 IJK 第三核心（armv7 原生库）；不含 ArtPlayer JS
           - 未真机验证，请自行测试
 
           ## SHA256
