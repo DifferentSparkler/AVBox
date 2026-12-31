@@ -57,7 +57,7 @@ jobs:
           grep -rn 'abiFilters' --include='build.gradle.kts' . || true
       - name: Build release APK (R8/shrink, debug signing fallback)
         run: |
-          chmod +x gradlew
+          mkdir -p app/src/main/res/drawable-nodpi && python3 -c "import zlib,struct; W,H=320,180; rows=[bytes([0])+b''.join(bytes((255,138,0) if 40<x<110 and 45<y<135 and x-40<(70-abs(y-90))*0.9 else (255,255,255) if 130<x<280 and 70<y<82 else (18,24,38)) for x in range(W)) for y in range(H)]; c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff); open('app/src/main/res/drawable-nodpi/tv_banner.png','wb').write(bytes([137,80,78,71,13,10,26,10])+c(b'IHDR',struct.pack('>IIBBBBB',W,H,8,2,0,0,0))+c(b'IDAT',zlib.compress(b''.join(rows)))+c(b'IEND',b''))" && ls -lh app/src/main/res/drawable-nodpi/tv_banner.png && chmod +x gradlew
           sed -i 's/signingConfigs.findByName("release")?.let { signingConfig = it }/signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")/' app/build.gradle.kts && grep -n signingConfig app/build.gradle.kts && ./gradlew :app:assembleRelease --no-daemon --stacktrace
       - name: Collect APK
         run: |
@@ -95,7 +95,7 @@ jobs:
 
           ## AVBox_arm64.apk（arm64 版，含 ArtPlayer 备选核心）
           - 64位 arm64-v8a，原版配置（minSdk 以源码为准）
-          - TV 大屏适配（Leanback 入口/banner/overscan/字号/D-pad 焦点）；IJK 第三核心（设置中开启，优先）；ArtPlayer 备选核心（仅 m3u8/mp4）
+          - TV 大屏适配（独立 Leanback 启动入口、320x180 PNG banner、overscan/字号/D-pad 焦点）；国内电视（非 Android TV 系统）可能不显示 Leanback 入口，需从应用列表打开；IJK 第三核心（设置中开启，优先）；ArtPlayer 备选核心（仅 m3u8/mp4）
           - 未真机验证，请自行测试
 
           ## AVBox_armv7_android9.apk（armv7 安卓9版，不含 ArtPlayer）
