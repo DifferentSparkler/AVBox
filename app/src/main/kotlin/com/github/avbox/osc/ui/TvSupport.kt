@@ -71,7 +71,7 @@ fun rememberIsTv(): Boolean {
 /** TV：overscan 边距+字号1.15+D-pad 焦点；手机/平板：原样触屏布局。模式切换即时生效。 */
 @Composable
 fun TvOverscanBox(content: @Composable () -> Unit) {
-    val isTv = rememberIsTv()
+    val isTv = rememberIsTv(); val actContext = LocalContext.current; androidx.compose.runtime.LaunchedEffect(isTv) { (actContext as? android.app.Activity)?.requestedOrientation = if (isTv) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     CompositionLocalProvider(LocalIsTv provides isTv) {
         if (!isTv) { content(); return@CompositionLocalProvider }
         val density = LocalDensity.current
