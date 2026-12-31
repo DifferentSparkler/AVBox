@@ -46,7 +46,7 @@ class MainActivity : BaseActivity() {
         findViewById<ComposeView>(R.id.compose_view).setContent {
             AppThemeHost {
                 CouiOverlayHost(isolateSampling = false) {
-                    MainScreen()
+                    TvOverscanBox { MainScreen() }
                 }
             }
         }
