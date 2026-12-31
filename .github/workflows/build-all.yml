@@ -55,17 +55,17 @@ jobs:
           rm -rf app/src/main/jniLibs/arm64-v8a
           grep -rn 'minSdk' gradle/libs.versions.toml
           grep -rn 'abiFilters' --include='build.gradle.kts' . || true
-      - name: Build debug APK
+      - name: Build release APK (R8/shrink, debug signing fallback)
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          sed -i 's/signingConfigs.findByName("release")?.let { signingConfig = it }/signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")/' app/build.gradle.kts && grep -n signingConfig app/build.gradle.kts && ./gradlew :app:assembleRelease --no-daemon --stacktrace
       - name: Collect APK
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)"
+          APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
           cp "$APK" "${{ matrix.apk }}"
           ls -lh "${{ matrix.apk }}"
-          sha256sum "${{ matrix.apk }}"
+          sha256sum "${{ matrix.apk }}" && unzip -l "${{ matrix.apk }}" | sort -k1 -n -r | head -n 40
       - uses: actions/upload-artifact@v7
         with:
           name: avbox-${{ matrix.variant }}
