@@ -1,0 +1,40 @@
+name: Verify Release APK minSdk
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to verify
+        required: true
+        default: avbox-build-14
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets and assert sdkVersion 28
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir dist
+          ls -l dist
+          sha256sum dist/*.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          echo "aapt: $AAPT"
+          fail=0
+          count=0
+          for f in dist/*.apk; do
+            count=$((count+1))
+            echo "== $f =="
+            "$AAPT" dump badging "$f" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
+            "$AAPT" dump xmltree "$f" AndroidManifest.xml | grep -i -A 4 "uses-sdk" || true
+            v=$("$AAPT" dump badging "$f" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p")
+            echo "RESULT $f sdkVersion=$v"
+            if [ "$v" != "28" ]; then echo "::error::$f sdkVersion=$v, expected 28"; fail=1; fi
+          done
+          echo "checked $count APK(s) from $TAG"
+          if [ "$count" -ne 2 ]; then echo "::error::expected 2 APKs, got $count"; fail=1; fi
+          exit $fail
