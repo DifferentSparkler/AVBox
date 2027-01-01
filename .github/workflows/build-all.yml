@@ -116,7 +116,7 @@ jobs:
           ## SHA256
           $(cat checksums.txt)
           EOF
-          echo "TAG=$TAG" >> "$GITHUB_ENV"; if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --clobber; gh release edit "$TAG" --notes-file release-notes.md; else gh release create "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --title "AVBox arm64+armv7 Android9 (build ${{ github.run_number }})" --notes-file release-notes.md
+          echo "TAG=$TAG" >> "$GITHUB_ENV"; if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --clobber; gh release edit "$TAG" --notes-file release-notes.md; else gh release create "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --title "AVBox arm64+armv7 Android9 (build ${{ github.run_number }})" --notes-file release-notes.md; fi
 
       - name: Verify published release assets (re-download)
         env:
