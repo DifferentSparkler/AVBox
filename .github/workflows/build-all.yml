@@ -103,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail; ls -lh apks; sha256sum apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk | tee checksums.txt; AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n1)"; echo "aapt2=$AAPT2"; for f in apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk; do "$AAPT2" dump badging "$f" > badging-release.txt; grep -E '^(package|sdkVersion|targetSdkVersion|native-code)' badging-release.txt; V="$(grep -E '^sdkVersion:' badging-release.txt)"; echo "RESULT $f $V"; test "$V" = "sdkVersion:'28'"; done
+          set -euo pipefail; ls -lh apks; sha256sum apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk | tee checksums.txt; AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | tail -n1)"; echo "aapt2=$AAPT2"; for f in apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk; do "$AAPT2" dump badging "$f" > badging-release.txt; grep -E '^(package|sdkVersion|targetSdkVersion|native-code)' badging-release.txt; V="$(grep -E '^sdkVersion:' badging-release.txt)"; echo "RESULT $f $V"; test "$V" = "sdkVersion:'28'"; done
           TAG="avbox-build-${{ github.run_number }}"
           cat > release-notes.md <<EOF
           AVBox 双版本（均安卓9兼容 minSdk 28，targetSdk 不降）
@@ -127,5 +127,5 @@ jobs:
           gh release download "$TAG" --pattern '*.apk' --dir verify-assets --clobber
           ls -lh verify-assets; sha256sum verify-assets/*.apk
           for f in AVBox_arm64_android9.apk AVBox_armv7_android9.apk; do cmp "apks/$f" "verify-assets/$f"; echo "HASH-OK $f"; done
-          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n1)"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | tail -n1)"
           for f in verify-assets/AVBox_arm64_android9.apk verify-assets/AVBox_armv7_android9.apk; do "$AAPT2" dump badging "$f" > badging-published.txt; grep -E '^(package|sdkVersion|targetSdkVersion|native-code)' badging-published.txt; V="$(grep -E '^sdkVersion:' badging-published.txt)"; echo "RESULT $f $V"; test "$V" = "sdkVersion:'28'"; done
