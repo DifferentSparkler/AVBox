@@ -52,7 +52,7 @@ import me.jessyan.autosize.unit.Subunits
 class App : Application() {
 
     override fun attachBaseContext(base: Context) {
-        Probe.step("kvInit") {
+        if (BuildConfig.DIAG) { val diag = com.github.avbox.osc.diag.Diag; diag.init(base); diag.stage("kv") { AndroidPlatformEnv.install(base); KV.install(PlatformEnv.current().store); LanguageManager.applyProcessLocale(); AppLocale.install { LanguageManager.resolve() } }; super.attachBaseContext(base); diag.log("attachBaseContext diag done"); return }; Probe.step("kvInit") {
             AndroidPlatformEnv.install(base)
             KV.install(PlatformEnv.current().store)
             LanguageManager.applyProcessLocale()
@@ -70,7 +70,7 @@ class App : Application() {
         bootLastMs = now
     }
 
-    override fun onCreate() {
+    override fun onCreate() { if (BuildConfig.DIAG) { super.onCreate(); diagOnCreate(this); return }
         super.onCreate()
         bootLastMs = SystemClock.elapsedRealtime()
         installStrictMode()
@@ -115,7 +115,7 @@ class App : Application() {
         bootMark("onCreateDone")
     }
 
-    private fun loadQuickJs() {
+    internal fun loadQuickJs() {
         val previous = StrictMode.allowThreadDiskReads()
         try {
             try { QuickJSLoader.init() } catch (t: Throwable) { CrashLog.write(this, "quickJSLoader", t) }
@@ -124,7 +124,7 @@ class App : Application() {
         }
     }
 
-    private fun installNet() {
+    internal fun installNet() {
         HttpClients.sslSocketFactoryProvider = { SSLSocketFactoryCompat(it) }
         HttpClients.clientsInvalidator = { OkHttp.reset() }
         OkHttp.baseClientProvider = { HttpClients.defaultClient }
@@ -139,7 +139,7 @@ class App : Application() {
         JsHosts.install(AppJsHost)
     }
 
-    private fun initParams() {
+    internal fun initParams() {
         KV.put(KVKeys.PLAYER_IS_LIVE, false)
         PlaybackSettingsStore.normalizePlayType()
     }
@@ -197,4 +197,45 @@ object CrashLog {
             file.appendText(text.toString())
         } catch (_: Throwable) {}
     }
+}
+
+/** 诊断构建专用：按正常 onCreate 顺序逐阶段执行，开关默认全关。正常构建不调用。 */
+internal fun diagOnCreate(app: App) {
+    val diag = com.github.avbox.osc.diag.Diag
+    diag.log("App.onCreate diag begin armed=${diag.armedThisLaunch}")
+    diag.stage("coui") {
+        AppContextHolder.install(app)
+        AndroidPlatformUi.install(app)
+        Coui.initialize(defaultStyle = AvboxCouiStyle())
+    }
+    diag.stage("params") { app.initParams() }
+    diag.stage("net") {
+        app.installNet()
+        AppSourceRegistry.install()
+        SourceQueries.install { SourceViewModel() }
+        HttpClients.init()
+        EpgUtil.init()
+        ControlManager.init()
+        LocalFileOpener.provider = { path -> LocalSourceTree.open(app, path) }
+    }
+    diag.stage("appdata") {
+        AppDataManager.init(app.getDatabasePath("tvbox").parentFile ?: app.filesDir)
+    }
+    diag.stage("autosize") {
+        AutoSizeConfig.getInstance().setCustomFragment(true).unitsManager
+            .setSupportDP(false)
+            .setSupportSP(false)
+            .setSupportSubunits(Subunits.MM)
+    }
+    diag.stage("quickjs") { app.loadQuickJs() }
+    diag.stage("vodimages") {
+        VodImages.init()
+        Thread({
+            FileUtils.ensureNoMediaMarker()
+            FileUtils.cleanPlayerCache()
+            VodImages.purgeLegacyDiskCaches()
+            FileUtils.migrateLegacySpiderCache()
+        }, "exo-cache-boot").start()
+    }
+    diag.log("App.onCreate diag done")
 }
