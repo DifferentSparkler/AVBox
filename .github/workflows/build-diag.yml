@@ -88,7 +88,7 @@ jobs:
           ## 测试方法
           1. 先卸载旧 AVBox（签名/数据不一致时必须），再装 `AVBox_arm64_diag.apk`，打开。
           2. 默认全关只显示空白诊断页：能看到本页 = 基线可启动；若仍直接闪退，说明崩在诊断页之前（清单/Provider/native 库加载/主题等），请导出 diag.log（可能为空/不存在）并反馈。
-          3. 按顺序逐个打开阶段（建议累积打开：先只开 kv，再 kv+coui，再加 params…），每次点「保存开关并重启」，看是否闪退。阶段顺序：kv(MMKV/语言) -> coui -> params -> net -> appdata -> autosize -> quickjs -> vodimages -> chaquopy -> thunder(迅雷) -> webview -> coui_blur。
+          3. 按顺序逐个打开阶段（建议累积打开：先只开 kv，再 kv+coui，再加 params…），每次点「保存开关并重启」，看是否闪退。二分顺序：空Activity(本页) -> Compose空界面(点硬件加速开/关两个按钮分别进入) -> 逐个初始化 kv(MMKV/语言) -> coui -> params -> net -> appdata -> autosize -> quickjs -> vodimages -> chaquopy -> thunder(迅雷) -> webview -> coui_blur -> TV分支(tv 最后)。日志 attachBaseContext 第一行起双写内/外目录 diag.log，并记录 ApplicationExitInfo 历史退出原因(exitInfo 行)。
           4. 某个阶段打开后闪退：重新打开 App 会自动回到诊断页（armed 只生效一次，不会死循环），关掉该阶段。
           5. 导出日志：文件管理打开 `Android/data/<包名>/files/diag.log`（页面上写了完整路径），把 diag.log 发回。日志最后一行 `START <阶段>` 且无对应 `OK`，即出事阶段；`FAIL` 附 Java 栈。
 
