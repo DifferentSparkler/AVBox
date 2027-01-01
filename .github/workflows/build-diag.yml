@@ -46,7 +46,7 @@ jobs:
       - name: Build normal release first (build-all path must stay green)
         run: |
           set -euo pipefail
-          mkdir -p app/src/main/res/drawable-nodpi && cp app/src/main/ic_launcher-playstore.png app/src/main/res/drawable-nodpi/ic_launcher_foreground.png || true
+          mkdir -p app/src/main/res/drawable-nodpi && cp app/src/main/ic_launcher-playstore.png app/src/main/res/drawable-nodpi/tv_banner.png || true
           sed -i 's/signingConfigs.findByName("release")?.let { signingConfig = it }/signingConfig = signingConfigs.getByName("debug")/' app/build.gradle.kts || true
           chmod +x gradlew
           ./gradlew :app:assembleRelease --stacktrace
