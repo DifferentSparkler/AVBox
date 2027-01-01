@@ -41,7 +41,7 @@ jobs:
           for p in pathlib.Path('.').rglob('*'):
               if p.is_file() and (p.name=='libs.versions.toml' or p.name=='build.gradle.kts'):
                   t=p.read_text(errors='ignore'); o=t
-                  t=re.sub(r'(minSdk\s*=\s*)"?\d+"?', r'\g<1>"28"' if p.suffix=='.toml' else r'\g<1>28', t)
+                  t=re.sub(r'(minSdk\s*=\s*)"?\d+"?', r'\g<1>"28"' if p.suffix=='.toml' else r'\g<1>28', t); t=re.sub(r'(minSdk\s*=\s*)libs\.versions\.minSdk.*', r'\g<1>28', t)
                   if variant=='armv7':
                       t=t.replace('arm64-v8a','armeabi-v7a')
                       if p.suffix=='.toml': t=re.sub(r'(mmkv\s*=\s*)"[^"]+"', r'\g<1>"1.3.14"', t)  # MMKV 2.x dropped 32-bit; 1.3 LTS has armeabi-v7a
@@ -80,7 +80,7 @@ jobs:
           echo '--- native libs ---'; unzip -l "${{ matrix.apk }}" | grep -E 'lib/[^ ]+\.so' || echo 'NO native libs'
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | tail -n1)"
           "$AAPT" dump badging "${{ matrix.apk }}" | tee badging.txt | grep -E "package:|sdkVersion|targetSdkVersion|native-code"
-          grep -q "sdkVersion:'28'" badging.txt
+          V="$(grep -E '^sdkVersion:' badging.txt)"; echo "RESULT ${{ matrix.apk }} $V"; test "$V" = "sdkVersion:'28'"
           if [ "${{ matrix.variant }}" = armv7 ]; then ! unzip -l "${{ matrix.apk }}" | grep -q 'lib/arm64-v8a/'; fi
           if [ "${{ matrix.variant }}" = arm64 ]; then ! unzip -l "${{ matrix.apk }}" | grep -q 'lib/armeabi-v7a/'; fi
       - uses: actions/upload-artifact@v7
@@ -103,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail; ls -lh apks; sha256sum apks/*.apk | tee checksums.txt
+          set -euo pipefail; ls -lh apks; sha256sum apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk | tee checksums.txt; AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n1)"; echo "aapt2=$AAPT2"; for f in apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk; do "$AAPT2" dump badging "$f" > badging-release.txt; grep -E '^(package|sdkVersion|targetSdkVersion|native-code)' badging-release.txt; V="$(grep -E '^sdkVersion:' badging-release.txt)"; echo "RESULT $f $V"; test "$V" = "sdkVersion:'28'"; done
           TAG="avbox-build-${{ github.run_number }}"
           cat > release-notes.md <<EOF
           AVBox 双版本（均安卓9兼容 minSdk 28，targetSdk 不降）
@@ -116,4 +116,16 @@ jobs:
           ## SHA256
           $(cat checksums.txt)
           EOF
-          gh release create "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --title "AVBox arm64+armv7 Android9 (build ${{ github.run_number }})" --notes-file release-notes.md
+          echo "TAG=$TAG" >> "$GITHUB_ENV"; if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --clobber; gh release edit "$TAG" --notes-file release-notes.md; else gh release create "$TAG" apks/AVBox_arm64_android9.apk apks/AVBox_armv7_android9.apk --title "AVBox arm64+armv7 Android9 (build ${{ github.run_number }})" --notes-file release-notes.md
+
+      - name: Verify published release assets (re-download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p verify-assets
+          gh release download "$TAG" --pattern '*.apk' --dir verify-assets --clobber
+          ls -lh verify-assets; sha256sum verify-assets/*.apk
+          for f in AVBox_arm64_android9.apk AVBox_armv7_android9.apk; do cmp "apks/$f" "verify-assets/$f"; echo "HASH-OK $f"; done
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n1)"
+          for f in verify-assets/AVBox_arm64_android9.apk verify-assets/AVBox_armv7_android9.apk; do "$AAPT2" dump badging "$f" > badging-published.txt; grep -E '^(package|sdkVersion|targetSdkVersion|native-code)' badging-published.txt; V="$(grep -E '^sdkVersion:' badging-published.txt)"; echo "RESULT $f $V"; test "$V" = "sdkVersion:'28'"; done
