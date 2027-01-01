@@ -60,7 +60,7 @@ class DiagActivity : Activity() {
             boxes[key] = box
             root.addView(box)
         }
-        root.addView(Button(this).apply {
+        root.addView(Button(this).apply { text = "进入 Compose 空界面 (硬件加速开)"; setOnClickListener { Diag.log("START compose_hw button"); startActivity(Intent(this@DiagActivity, DiagComposeHwActivity::class.java)) } }); root.addView(Button(this).apply { text = "进入 Compose 空界面 (硬件加速关)"; setOnClickListener { Diag.log("START compose_nohw button"); startActivity(Intent(this@DiagActivity, DiagComposeNoHwActivity::class.java)) } }); root.addView(Button(this).apply {
             text = "保存开关并重启（下次启动运行已开阶段）"
             setOnClickListener { saveAndRestart() }
         })
@@ -108,7 +108,7 @@ class DiagActivity : Activity() {
         Diag.stage("chaquopy") { runChaquopy() }
         Diag.stage("thunder") { runThunder() }
         Diag.stage("webview") { runWebView() }
-        Diag.stage("coui_blur") { runBlur() }
+        Diag.stage("coui_blur") { runBlur() }; Diag.stage("tv") { runTv() }
         Diag.log("activity stages done - all enabled stages survived")
         status.text = "本次已开阶段全部跑完未崩。日志: ${Diag.logFile?.absolutePath}"
     }
@@ -151,7 +151,7 @@ class DiagActivity : Activity() {
         Diag.log("webview created and loadData called")
     }
 
-    private fun runBlur() {
+    private fun runTv() { val uiMode = (getSystemService(Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType; Diag.log("tv uiModeType=$uiMode leanback=${packageManager.hasSystemFeature("android.software.leanback")} configUiMode=${resources.configuration.uiMode}"); requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; Diag.log("tv landscape requested") }; private fun runBlur() {
         Diag.log("blur sdk=${Build.VERSION.SDK_INT}")
         if (Build.VERSION.SDK_INT < 31) {
             Diag.log("blur skipped: RenderEffect needs API 31+, this device is below")
