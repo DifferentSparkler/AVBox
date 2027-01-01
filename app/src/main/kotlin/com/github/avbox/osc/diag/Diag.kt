@@ -28,7 +28,7 @@ object Diag {
 
     /** 阶段 key -> 显示名，顺序即启动时执行顺序。 */
     val STAGES: List<Pair<String, String>> = listOf(
-        "kv" to "KV/MMKV + 语言 (attachBaseContext)",
+        "compose_hw" to "Compose 空界面 (硬件加速开, 点按钮进入)", "compose_nohw" to "Compose 空界面 (硬件加速关, 点按钮进入)", "kv" to "KV/MMKV + 语言 (attachBaseContext)",
         "coui" to "COUI initialize",
         "params" to "initParams (ApiConfig/播放设置)",
         "net" to "网络栈 (HttpClients/Epg/ControlManager)",
@@ -39,13 +39,13 @@ object Diag {
         "chaquopy" to "Chaquopy Python",
         "thunder" to "迅雷 XLTaskHelper",
         "webview" to "WebView 预热",
-        "coui_blur" to "COUI/RenderEffect 模糊",
+        "coui_blur" to "COUI/RenderEffect 模糊", "tv" to "TV 模式分支 (UiMode/leanback/横屏)",
     )
 
     @Volatile var armedThisLaunch: Boolean = false
         private set
 
-    @Volatile var logFile: File? = null
+    @Volatile var logFile: File? = null; @Volatile var internalLogFile: File? = null
         private set
 
     private var prefs: SharedPreferences? = null
@@ -56,10 +56,43 @@ object Diag {
         val dir = try { app.getExternalFilesDir(null) } catch (t: Throwable) { null }
             ?: app.filesDir
         try { dir.mkdirs() } catch (t: Throwable) { }
-        logFile = File(dir, "diag.log")
+        logFile = File(dir, "diag.log"); internalLogFile = File(app.filesDir, "diag.log")
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val armed = prefs?.getBoolean(KEY_ARMED, false) == true
         armedThisLaunch = armed
+
+fun diagWrite(f: File, message: String) {
+    val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+    try {
+        FileOutputStream(f, true).use { out ->
+            out.write(("$ts $message\n").toByteArray(Charsets.UTF_8))
+            out.flush()
+            try { out.fd.sync() } catch (t: Throwable) { }
+        }
+    } catch (t: Throwable) { }
+}
+
+/** API30+ ApplicationExitInfo：上次进程为何退出（native crash/ANR/低内存等），反射避免旧系统问题。 */
+fun diagExitInfo(context: Context) {
+    if (Build.VERSION.SDK_INT < 30) { Diag.log("exitInfo skipped sdk=${Build.VERSION.SDK_INT}"); return }
+    try {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE)
+        val list = am.javaClass.getMethod(
+            "getHistoricalProcessExitReasons", String::class.java,
+            Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
+        ).invoke(am, context.packageName, 0, 5) as List<*>
+        val names = mapOf(0 to "UNKNOWN", 1 to "EXIT_SELF", 2 to "SIGNALED", 3 to "LOW_MEMORY", 4 to "CRASH", 5 to "CRASH_NATIVE", 6 to "ANR", 7 to "INITIALIZATION_FAILURE", 8 to "PERMISSION_CHANGE", 9 to "EXCESSIVE_RESOURCE_USAGE", 10 to "USER_REQUESTED", 11 to "USER_STOPPED", 12 to "DEPENDENCY_DIED", 13 to "OTHER")
+        Diag.log("exitInfo count=${list.size}")
+        list.forEach { info ->
+            if (info == null) return@forEach
+            fun g(name: String): Any? = try { info.javaClass.getMethod(name).invoke(info) } catch (t: Throwable) { "?" }
+            val reason = (g("getReason") as? Int) ?: -1
+            Diag.log("exitInfo reason=$reason(${names[reason]}) status=${g("getStatus")} importance=${g("getImportance")} pss=${g("getPss")} rss=${g("getRss")} ts=${g("getTimestamp")} process=${g("getProcessName")} desc=${g("getDescription")}")
+        }
+    } catch (t: Throwable) {
+        Diag.log("exitInfo failed: $t")
+    }
+}
         if (armed) {
             // 先清除再运行：崩了下次也能进诊断页。
             prefs?.edit()?.putBoolean(KEY_ARMED, false)?.commit()
@@ -72,7 +105,7 @@ object Diag {
                 "sdk=${Build.VERSION.SDK_INT} abis=${Build.SUPPORTED_ABIS.joinToString()}"
         )
         log("package=${app.packageName} log=${logFile?.absolutePath}")
-        log("switches=" + STAGES.joinToString { it.first + "=" + enabled(it.first) })
+        log("switches=" + STAGES.joinToString { it.first + "=" + enabled(it.first) }); diagExitInfo(app)
     }
 
     fun enabled(key: String): Boolean = prefs?.getBoolean("stage_$key", false) == true
@@ -108,13 +141,13 @@ object Diag {
     }
 
     fun clearLog() {
-        try { logFile?.writeText("") } catch (t: Throwable) { }
+        try { logFile?.writeText(""); internalLogFile?.writeText("") } catch (t: Throwable) { }
         log("diag.log cleared")
     }
 
     @Synchronized
     fun log(message: String) {
-        val f = logFile ?: return
+        for (f in listOfNotNull(logFile, internalLogFile).distinct()) {
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
         try {
             FileOutputStream(f, true).use { out ->
@@ -123,7 +156,7 @@ object Diag {
                 try { out.fd.sync() } catch (t: Throwable) { }
             }
         } catch (t: Throwable) {
-            // 日志本身失败不能再把诊断页弄崩。
+            } // 日志本身失败不能再把诊断页弄崩。
         }
     }
 
