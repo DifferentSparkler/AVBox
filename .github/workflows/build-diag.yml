@@ -1,0 +1,112 @@
+name: Build Diag (arm64 bisect)
+
+# RK3566/安卓11 启动闪退二分定位版：与 build-all 的 arm64 同补丁(minSdk28/守卫/debug签名)，
+# 区别仅 -PavboxDiag=true：入口换 DiagActivity、启动初始化默认全关、逐阶段写 diag.log。
+# 本工作流先正常构建一次证明 build-all 路径未被破坏，再构建诊断版并单独发 Release。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-diag:
+    name: Build AVBox_arm64_diag.apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Patch minSdk 28 + crash guards (same as build-all arm64)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, pathlib
+          for p in pathlib.Path('.').rglob('*'):
+              if p.is_file() and (p.name=='libs.versions.toml' or p.name=='build.gradle.kts'):
+                  t=p.read_text(errors='ignore'); o=t
+                  t=re.sub(r'(minSdk\s*=\s*)"?\d+"?', r'\g<1>"28"' if p.suffix=='.toml' else r'\g<1>28', t)
+                  if t!=o: p.write_text(t); print('patched',p)
+          pats=[r'QuickJSLoader\.init\(\)', r'KV\.install\(.*\)', r'Python\.start\(.*\)', r'MMKV\.initialize\([^)]*\)']
+          for root in ('app/src/main','libs/coui/src'):
+              for p in pathlib.Path(root).rglob('*'):
+                  if p.suffix not in ('.kt','.java'): continue
+                  t=p.read_text(errors='ignore'); o=t
+                  for pat in pats:
+                      t=re.sub(pat, lambda m: 'try { '+m.group(0)+' } catch (e: Throwable) { android.util.Log.e("AVBoxCompat", "init guard", e) }', t)
+                  t=re.sub(r'check\s*\([^)]*SDK_INT[^)]*\)\s*\{[^}]*\}', '/*AVBoxCompat blur degraded*/', t)
+                  t=re.sub(r'require\s*\([^)]*SDK_INT[^)]*\)\s*\{[^}]*\}', '/*AVBoxCompat degraded*/', t)
+                  if t!=o: p.write_text(t); print('guarded',p)
+          PY
+      - name: Build normal release first (build-all path must stay green)
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/res/drawable-nodpi && cp app/src/main/ic_launcher-playstore.png app/src/main/res/drawable-nodpi/ic_launcher_foreground.png || true
+          sed -i 's/signingConfigs.findByName("release")?.let { signingConfig = it }/signingConfig = signingConfigs.getByName("debug")/' app/build.gradle.kts || true
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --stacktrace
+          ls -lh app/build/outputs/apk/release/
+      - name: Build diag release (arm64, all startup stages off by default)
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease -PavboxDiag=true --stacktrace
+          APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
+          cp "$APK" AVBox_arm64_diag.apk
+          ls -lh AVBox_arm64_diag.apk; sha256sum AVBox_arm64_diag.apk | tee checksums.txt
+      - name: Verify diag APK
+        run: |
+          set -euo pipefail
+          unzip -l AVBox_arm64_diag.apk | grep -E 'lib/[^ ]+\.so' | head -n 50 || true
+          ! unzip -l AVBox_arm64_diag.apk | grep -q 'lib/armeabi-v7a/'
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | tail -n1)"
+          "$AAPT" dump badging AVBox_arm64_diag.apk | tee badging.txt | grep -E 'package:|sdkVersion|targetSdkVersion|launchable-activity'
+          grep -q "sdkVersion:'28'" badging.txt
+          "$AAPT" dump xmltree AVBox_arm64_diag.apk AndroidManifest.xml > manifest.txt
+          grep -q 'DiagActivity' manifest.txt && echo 'DiagActivity in manifest OK'
+          grep -E 'DiagActivity|MainActivity' manifest.txt | head -n 20
+      - uses: actions/upload-artifact@v7
+        with:
+          name: avbox-arm64-diag
+          path: AVBox_arm64_diag.apk
+          if-no-files-found: error
+      - name: Publish separate diag Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="avbox-diag-${{ github.run_number }}"
+          cat > release-notes.md <<'EOF'
+          # AVBox 启动诊断版 (arm64, RK3566/安卓11 闪退二分定位)
+
+          附件只有 `AVBox_arm64_diag.apk`。与 build-18 的 arm64 版同补丁(minSdk 28、初始化守卫、debug 签名)，区别：入口是极简空白诊断页，所有启动期初始化默认全关，每一步写日志到 `getExternalFilesDir(null)/diag.log` 并 flush。
+
+          ## 测试方法
+          1. 先卸载旧 AVBox（签名/数据不一致时必须），再装 `AVBox_arm64_diag.apk`，打开。
+          2. 默认全关只显示空白诊断页：能看到本页 = 基线可启动；若仍直接闪退，说明崩在诊断页之前（清单/Provider/native 库加载/主题等），请导出 diag.log（可能为空/不存在）并反馈。
+          3. 按顺序逐个打开阶段（建议累积打开：先只开 kv，再 kv+coui，再加 params…），每次点「保存开关并重启」，看是否闪退。阶段顺序：kv(MMKV/语言) -> coui -> params -> net -> appdata -> autosize -> quickjs -> vodimages -> chaquopy -> thunder(迅雷) -> webview -> coui_blur。
+          4. 某个阶段打开后闪退：重新打开 App 会自动回到诊断页（armed 只生效一次，不会死循环），关掉该阶段。
+          5. 导出日志：文件管理打开 `Android/data/<包名>/files/diag.log`（页面上写了完整路径），把 diag.log 发回。日志最后一行 `START <阶段>` 且无对应 `OK`，即出事阶段；`FAIL` 附 Java 栈。
+
+          注：正常版 build-all 不受影响（本工作流先正常构建成功才构建诊断版）。
+          EOF
+          echo "SHA256:" >> release-notes.md; cat checksums.txt >> release-notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" AVBox_arm64_diag.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" AVBox_arm64_diag.apk --repo "$GITHUB_REPOSITORY" --title "AVBox diag arm64 (bisect) $TAG" --notes-file release-notes.md
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: Verify published diag asset (re-download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p verify-assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'AVBox_arm64_diag.apk' --dir verify-assets --clobber
+          cmp AVBox_arm64_diag.apk verify-assets/AVBox_arm64_diag.apk && echo 'published diag APK identical OK'
+          ls -lh verify-assets; sha256sum verify-assets/AVBox_arm64_diag.apk
