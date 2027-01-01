@@ -118,7 +118,7 @@ class App : Application() {
     private fun loadQuickJs() {
         val previous = StrictMode.allowThreadDiskReads()
         try {
-            QuickJSLoader.init()
+            try { QuickJSLoader.init() } catch (t: Throwable) { CrashLog.write(this, "quickJSLoader", t) }
         } finally {
             StrictMode.setThreadPolicy(previous)
         }
@@ -169,5 +169,32 @@ class App : Application() {
     override fun onTerminate() {
         super.onTerminate()
         JsLoader.destroy()
+    }
+}
+
+
+object CrashLog {
+    @Volatile private var installed = false
+    fun install(context: Context) {
+        if (installed) return
+        installed = true
+        val appContext = context.applicationContext ?: context
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            write(appContext, "uncaught:" + thread.name, error)
+            if (previous != null) previous.uncaughtException(thread, error) else { android.os.Process.killProcess(android.os.Process.myPid()); System.exit(10) }
+        }
+        write(appContext, "install", null)
+    }
+    fun write(context: Context, step: String, error: Throwable?) {
+        try {
+            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+            val file = java.io.File(dir, "crash.log")
+            val text = StringBuilder()
+            text.append("time=").append(java.util.Date()).append(" step=").append(step)
+            text.append(" sdk=").append(Build.VERSION.SDK_INT).append(" abi=").append(Build.SUPPORTED_ABIS.joinToString(",")).append("\n")
+            if (error != null) text.append(android.util.Log.getStackTraceString(error)).append("\n")
+            file.appendText(text.toString())
+        } catch (_: Throwable) {}
     }
 }
