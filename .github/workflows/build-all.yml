@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p verify-assets
-          gh release download "$TAG" --pattern '*.apk' --dir verify-assets --clobber
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir verify-assets --clobber
           ls -lh verify-assets; sha256sum verify-assets/*.apk
           for f in AVBox_arm64_android9.apk AVBox_armv7_android9.apk; do cmp "apks/$f" "verify-assets/$f"; echo "HASH-OK $f"; done
           AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | tail -n1)"
