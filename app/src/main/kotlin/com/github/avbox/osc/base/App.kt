@@ -52,7 +52,7 @@ import me.jessyan.autosize.unit.Subunits
 class App : Application() {
 
     override fun attachBaseContext(base: Context) {
-        if (BuildConfig.DIAG) { val diag = com.github.avbox.osc.diag.Diag; diag.init(base); diag.stage("kv") { AndroidPlatformEnv.install(base); KV.install(PlatformEnv.current().store); LanguageManager.applyProcessLocale(); AppLocale.install { LanguageManager.resolve() } }; super.attachBaseContext(base); diag.log("attachBaseContext diag done"); return }; Probe.step("kvInit") {
+        if (BuildConfig.DIAG) { val diag = com.github.avbox.osc.diag.Diag; diag.init(base); diag.stage("kv") { diagKv(base) }; super.attachBaseContext(base); diag.log("attachBaseContext diag done"); return }; Probe.step("kvInit") {
             AndroidPlatformEnv.install(base)
             KV.install(PlatformEnv.current().store)
             LanguageManager.applyProcessLocale()
@@ -239,3 +239,16 @@ internal fun diagOnCreate(app: App) {
     }
     diag.log("App.onCreate diag done")
 }
+
+internal fun diagKv(base: Context) {
+    AndroidPlatformEnv.install(base)
+    KV.install(PlatformEnv.current().store)
+    LanguageManager.applyProcessLocale()
+    AppLocale.install { LanguageManager.resolve() }
+}
+
+
+
+
+
+
