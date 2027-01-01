@@ -18,7 +18,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 52
         versionName = providers.gradleProperty("avboxVersion").getOrElse("1.3.2")
-        multiDexEnabled = true
+        multiDexEnabled = true; val avboxDiag = providers.gradleProperty("avboxDiag").getOrElse("false") == "true"; buildConfigField("boolean", "DIAG", avboxDiag.toString()); manifestPlaceholders["diagActivityEnabled"] = avboxDiag.toString(); manifestPlaceholders["mainActivityEnabled"] = (!avboxDiag).toString()
         ndk {
             abiFilters += setOf("arm64-v8a")
         }
