@@ -52,12 +52,12 @@
         android:usesCleartextTraffic="true">
 
         <activity
-            android:name=".ui.ComposeTestActivity"
+            android:name=".diag.DiagActivity" android:enabled="${diagActivityEnabled}" android:exported="true" android:label="AVBox Diag" android:theme="@android:style/Theme.Material.Light.NoActionBar"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" /></intent-filter></activity><activity android:name=".ui.ComposeTestActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <activity
-            android:name=".ui.MainActivity" android:banner="@drawable/tv_banner"
+            android:name=".ui.MainActivity" android:enabled="${mainActivityEnabled}" android:banner="@drawable/tv_banner"
             android:exported="true"
             android:theme="@style/AppTheme.Splash"
             android:windowSoftInputMode="adjustResize">
